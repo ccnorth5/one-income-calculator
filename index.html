@@ -41,6 +41,7 @@
   .cards .card { border-top: 3px solid var(--accent); }
   #retireCards .card { border-top-color: var(--border); }
   table.cmp tr.tot td { background: var(--tint); }
+  button#emailBtn { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button#reset { background: var(--tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
   h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
   h2 { font-size: 19px; margin: 0 0 12px; }
@@ -154,6 +155,8 @@
 
     <main>
       <div id="verdict" class="verdict" role="status" aria-live="polite"></div>
+      <div style="margin:-4px 0 16px"><button type="button" id="emailBtn">✉ Email me my results</button>
+        <small style="color:var(--ink-2);margin-left:8px">Opens your own email app with a summary. Nothing is sent from this page.</small></div>
 
       <p style="margin:0 0 8px;font-size:13px;color:var(--ink-2)">On one income, per month</p>
       <div class="cards">
@@ -459,6 +462,34 @@ function renderChart(r) {
   $("projTable").innerHTML = `<thead><tr><th>Age</th>${S.map(s => `<th>${s.name}</th>`).join("")}</tr></thead><tbody>` +
     ages.map(i => `<tr><td>${Math.round(v.age + i)}</td>${S.map(s => `<td>${fmt(series[s.key][i])}</td>`).join("")}</tr>`).join("") + `</tbody>`;
 }
+
+function buildMailto() {
+  const r = compute(read());
+  const { v, now, one, left, series, years } = r;
+  const m = x => x / 12;
+  const L = [];
+  L.push("Can we go to one income? - my results", "");
+  L.push($("verdict").innerText.trim(), "");
+  L.push("Per month, today vs one income:");
+  L.push(`- Take-home: ${fmt(m(now.takeHome))} vs ${fmt(m(one.takeHome))}`);
+  L.push(`- Spending: ${fmt(r.spendNow)} vs ${fmt(r.spendOne)}`);
+  L.push(`- Left over: ${fmt(left.now)} vs ${fmt(left.one)}`);
+  L.push(`- Going to retirement savings: ${fmt(r.saves.now)} vs ${fmt(r.saves.one)}`, "");
+  if (!r.badAges) {
+    L.push(`Retirement savings at age ${Math.round(v.age + years)}, in today's dollars:`);
+    L.push(`- Both keep working: ${fmtK(series.now[years])}`);
+    L.push(`- One income: ${fmtK(series.one[years])}`);
+    if (r.hasReturn) L.push(`- One income, back to work in ${v.returnYrs} years: ${fmtK(series.back[years])}`);
+    L.push("");
+  }
+  L.push("What this means:");
+  document.querySelectorAll("#insights li").forEach(li => L.push("- " + li.innerText.trim()));
+  L.push("", `Based on: salaries ${fmt(v.salA)} and ${fmt(v.salB)}, ${v.kids} kid${v.kids === 1 ? "" : "s"}, spending ${fmt(v.spend)}/mo, childcare ${fmt(v.childcare)}/mo, ${v.ret}% return, ${v.inf}% inflation.`);
+  L.push("Estimates only, not tax or financial advice.", "", location.href.split("#")[0]);
+  const subject = "My one-income results";
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(L.join("\n"))}`;
+}
+$("emailBtn").addEventListener("click", () => { window.location.href = buildMailto(); });
 
 function load(vals) { for (const id of IDS) $(id).value = vals[id]; render(); }
 $("f").addEventListener("input", render);
