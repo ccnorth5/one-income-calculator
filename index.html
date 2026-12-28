@@ -406,7 +406,7 @@ function renderChart(r) {
   const svg = $("chart");
   const W = svg.clientWidth || 700, H = 320, P = { l: 64, r: 16, t: 12, b: 34 };
   const max = Math.max(v.goal || 0, ...S.flatMap(s => series[s.key])) || 1;
-  const nice = (() => { const e = Math.pow(10, Math.floor(Math.log10(max))); const f = max / e; return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; })();
+  const nice = (() => { const e = Math.pow(10, Math.floor(Math.log10(max))); const f = max / e; return [1.2, 1.6, 2, 2.4, 3, 4, 6, 8, 10].find(c => c >= f) * e; })();
   const x = i => P.l + (W - P.l - P.r) * i / years;
   const y = val => H - P.b - (H - P.t - P.b) * val / nice;
   let g = "";
