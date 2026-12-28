@@ -485,7 +485,7 @@ function buildMailto() {
   L.push("What this means:");
   document.querySelectorAll("#insights li").forEach(li => L.push("- " + li.innerText.trim()));
   L.push("", `Based on: salaries ${fmt(v.salA)} and ${fmt(v.salB)}, ${v.kids} kid${v.kids === 1 ? "" : "s"}, spending ${fmt(v.spend)}/mo, childcare ${fmt(v.childcare)}/mo, ${v.ret}% return, ${v.inf}% inflation.`);
-  L.push("Estimates only, not tax or financial advice.", "", location.href.split("#")[0]);
+  L.push("Estimates only, not tax or financial advice.", "", location.origin + location.pathname);
   const subject = "My one-income results";
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(L.join("\n"))}`;
 }
