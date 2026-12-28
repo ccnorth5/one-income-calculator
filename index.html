@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can we go to one income?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231b64be'/%3E%3Cpath d='M14 31 L32 16 L50 31 M19 29 V48 H45 V29' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='38' r='7.5' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="description" content="A free calculator for couples deciding whether one partner can stay home. Your numbers never leave your browser.">
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: #e2e2e2;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894;
+    --good: #006c10; --bad: #c62828; --bad-bg: #fdecec; --good-bg: #eaf6ec;
+    --accent: #2370cd;
+    --hero-a: #1b64be; --hero-b: #00a888; --tint: #eef5fd; --tint-2: #e8f8f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: #2c2c2c;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888;
+      --good: #4cc463; --bad: #ff7a7a; --bad-bg: #3a1c1c; --good-bg: #16301c;
+      --accent: #519ced;
+      --hero-a: #0f4a96; --hero-b: #00806a; --tint: #142235; --tint-2: #10291f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
+  .hero { background: linear-gradient(120deg, var(--hero-a), var(--hero-b)); color: #fff; margin: 0 -20px 24px; padding: 28px 20px 26px; }
+  .hero-in { max-width: 1120px; margin: 0 auto; display: flex; gap: 16px; align-items: center; }
+  .hero h1 { color: #fff; margin: 0 0 4px; }
+  .hero p { color: rgba(255,255,255,.88); margin: 0; max-width: 70ch; }
+  .logo { flex: 0 0 auto; width: 60px; height: 60px; }
+  @media (max-width: 600px) { .logo { width: 46px; height: 46px; } .hero h1 { font-size: 24px; } }
+  .inputs h3 { color: var(--accent); }
+  .panel h2 { padding-left: 10px; border-left: 4px solid var(--accent); }
+  #insights li::marker { color: var(--hero-b); }
+  .cards .card { border-top: 3px solid var(--accent); }
+  #retireCards .card { border-top-color: var(--border); }
+  table.cmp tr.tot td { background: var(--tint); }
+  button#reset { background: var(--tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  p.lede { color: var(--ink-2); margin: 0 0 24px; max-width: 70ch; }
+  .layout { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .inputs { position: sticky; top: 16px; }
+  @media (max-width: 860px) { .inputs { position: static; } }
+  label { display: grid; grid-template-columns: 1fr 132px; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+  label small { display: block; color: var(--ink-2); font-size: 12px; line-height: 1.3; }
+  input[type=number] { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--page); color: var(--ink); font: inherit; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row-btns { display: flex; gap: 8px; margin-top: 16px; }
+  button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--page); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--surface); }
+  .card .k { font-size: 13px; color: var(--ink-2); }
+  .card .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
+  .card .s { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+  .verdict { border-radius: 10px; padding: 14px 16px; margin: 0 0 16px; font-size: 16px; }
+  .verdict.ok { background: var(--good-bg); }
+  .verdict.gap { background: var(--bad-bg); }
+  .verdict b.ok { color: var(--good); } .verdict b.gap { color: var(--bad); }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.cmp th, table.cmp td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+  table.cmp th:first-child, table.cmp td:first-child { text-align: left; }
+  table.cmp thead th { color: var(--ink-2); font-weight: 600; }
+  table.cmp tr.tot td { font-weight: 700; }
+  .neg { color: var(--bad); } .pos { color: var(--good); }
+  .section { margin-top: 20px; }
+  .chart-wrap { position: relative; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px;
+    background: var(--c); vertical-align: middle; margin-right: 6px; }
+  svg text { fill: var(--ink-2); font-size: 12px; font-family: inherit; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tip .sw { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  details { margin-top: 10px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--accent); }
+  .fine { font-size: 13px; color: var(--ink-2); margin-top: 24px; max-width: 80ch; }
+  .fine li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero"><div class="hero-in">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="rgba(255,255,255,.16)"/>
+      <path d="M14 31 L32 16 L50 31" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M19 29 V48 H45 V29" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="32" cy="38" r="7.5" fill="#fff"/>
+      <path d="M30.6 35.4 L32.4 34.2 V41.8" fill="none" stroke="#1b64be" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1>Can we go to one income?</h1>
+      <p>For couples thinking about one partner staying home. Enter your own numbers and the results update as you type.
+        Nothing is saved or sent anywhere. The math runs in your browser and disappears when you close the page.</p>
+    </div>
+  </div></header>
+
+  <div class="layout">
+    <form class="panel inputs" id="f" onsubmit="return false">
+      <h2>Your numbers</h2>
+
+      <h3>Paychecks</h3>
+      <label>Salary of the partner who keeps working<input type="number" id="salA" step="1000" min="0"></label>
+      <label><span>Bonus, commission or stock, working partner<small>per year, a typical year. Taxed like pay.</small></span><input type="number" id="bonA" step="1000" min="0"></label>
+      <label>Salary of the partner who would stay home<input type="number" id="salB" step="1000" min="0"></label>
+      <label><span>Bonus, commission or stock, stay-home partner<small>per year today</small></span><input type="number" id="bonB" step="1000" min="0"></label>
+      <label>Kids under 17<input type="number" id="kids" step="1" min="0" max="12"></label>
+      <label><span>State + local income tax<small>combined %, roughly</small></span><input type="number" id="stateTax" step="0.25" min="0" max="15"></label>
+
+      <h3>Retirement and benefits</h3>
+      <label><span>401(k), working partner<small>% of pay you put in (2027 max $25,500 a person). <span id="k401Aecho"></span></small></span><input type="number" id="k401A" step="1" min="0" max="100"></label>
+      <label><span>Employer match, working partner<small>% of pay, counted only up to what you put in</small></span><input type="number" id="matchA" step="0.5" min="0" max="25"></label>
+      <label><span>401(k), stay-home partner<small>% of pay today. <span id="k401Becho"></span></small></span><input type="number" id="k401B" step="1" min="0" max="100"></label>
+      <label><span>Employer match, stay-home partner<small>% of pay today</small></span><input type="number" id="matchB" step="0.5" min="0" max="25"></label>
+      <label><span>HSA, through payroll<small>per year, only with a high-deductible health plan (2027 family max $9,000)</small></span><input type="number" id="hsa" step="100" min="0" max="9000"></label>
+      <label><span>Roth IRAs, both partners<small>per year, $7,500 each. High incomes use the backdoor route, and one income often qualifies for a direct Roth. A stay-home spouse can still have one.</small></span><input type="number" id="ira" step="500" min="0" max="15000"></label>
+      <label><span>Health premiums today<small>per month, from paychecks</small></span><input type="number" id="premNow" step="10" min="0"></label>
+      <label><span>Health premiums on one income<small>per month, family on one plan. Often higher if the family is on the stay-home partner's plan today.</small></span><input type="number" id="premOne" step="10" min="0"></label>
+
+      <h3>Monthly spending</h3>
+      <label><span>Spending today<small>everything you pay for, not counting savings or paycheck deductions</small></span><input type="number" id="spend" step="100" min="0"></label>
+      <label><span>Childcare that would end<small>daycare, nanny, after-school</small></span><input type="number" id="childcare" step="50" min="0"></label>
+      <label><span>Commuting that would end<small>gas, parking, transit</small></span><input type="number" id="commute" step="25" min="0"></label>
+      <label><span>Other work costs that would end<small>lunches, clothes, convenience</small></span><input type="number" id="workOther" step="25" min="0"></label>
+      <label><span>New costs at home<small>groceries, activities, extra life or disability insurance</small></span><input type="number" id="newCosts" step="25" min="0"></label>
+
+      <h3>Savings and the long run</h3>
+      <label><span>Investments today<small>401(k)s, IRAs, brokerage</small></span><input type="number" id="invest" step="1000" min="0"></label>
+      <label><span>Cash savings<small>emergency fund</small></span><input type="number" id="cash" step="1000" min="0"></label>
+      <label><span>Leftover money you'd invest<small>% of any monthly surplus. 100% means every spare dollar gets invested. Lower it if surplus tends to get spent.</small></span><input type="number" id="investPct" step="5" min="0" max="100"></label>
+      <label>Age of the partner who keeps working<input type="number" id="age" step="1" min="18" max="80"></label>
+      <label>Age you'd like to retire<input type="number" id="retireAge" step="1" min="19" max="90"></label>
+      <label><span>Return to work after<small>years from now (0 = never)</small></span><input type="number" id="returnYrs" step="1" min="0" max="40"></label>
+      <label><span>Salary on return<small>in today's dollars, often lower after a few years out</small></span><input type="number" id="returnSal" step="1000" min="0"></label>
+      <label><span>Investment return<small>% per year, before inflation</small></span><input type="number" id="ret" step="0.5" min="0" max="15"></label>
+      <label><span>Inflation<small>% per year</small></span><input type="number" id="inf" step="0.5" min="0" max="10"></label>
+
+      <div class="row-btns"><button type="button" id="reset">Reset to example</button></div>
+    </form>
+
+    <main>
+      <div id="verdict" class="verdict" role="status" aria-live="polite"></div>
+
+      <p style="margin:0 0 8px;font-size:13px;color:var(--ink-2)">On one income, per month</p>
+      <div class="cards">
+        <div class="card"><div class="k">Take-home per month</div><div class="v" id="cTake"></div><div class="s" id="cTakeS"></div></div>
+        <div class="card"><div class="k">Spending per month</div><div class="v" id="cSpend"></div><div class="s" id="cSpendS"></div></div>
+        <div class="card"><div class="k">Left over per month</div><div class="v" id="cLeft"></div><div class="s" id="cLeftS"></div></div>
+      </div>
+
+      <div class="panel section">
+        <h2>What this means</h2>
+        <ul id="insights" style="margin:0;padding-left:20px;display:grid;gap:8px"></ul>
+      </div>
+
+      <div class="panel section">
+        <h2>Month by month</h2>
+        <table class="cmp" id="cmp"></table>
+      </div>
+
+      <div class="panel section">
+        <h2>Savings for retirement, in today's dollars</h2>
+        <div class="legend" id="legend"></div>
+        <div class="chart-wrap" id="chartWrap">
+          <svg id="chart" width="100%" height="320" role="img" aria-label="Projected savings by age for each scenario"></svg>
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="cards" style="margin-top:12px" id="retireCards"></div>
+        <details><summary>Show as a table</summary><table class="cmp" id="projTable" style="margin-top:8px"></table></details>
+      </div>
+
+      <ul class="fine">
+        <li><b>These are estimates, not tax or financial advice.</b> Federal tax uses 2027 brackets for a married couple filing jointly, the $33,200 standard deduction and the $2,300 child tax credit (up to $1,800 refundable, which counts in take-home even though it arrives at tax time). Social Security tax stops at $192,300 of wages per person. State and local tax is your flat percentage, so states that tax HSA money or allow their own deductions will differ a little.</li>
+        <li>Health premiums and payroll HSA contributions come out before tax. 401(k) contributions come out before income tax.</li>
+        <li>Retirement savings count your 401(k)s, employer matches, HSA, Roth IRAs and the share of leftover money you invest. Roth IRAs are paid from what's left over each month, as far as it reaches. 2027 limits: 401(k) $25,500 a person, HSA $9,000 for a family, IRA $7,500 a person. Salaries and spending are assumed to keep pace with inflation, so everything is in today's dollars.</li>
+        <li>If one income doesn't cover spending, the projection does <b>not</b> pull the shortfall out of your investments. The shortfall is shown as a monthly gap to close instead.</li>
+        <li>On a return to work, childcare is assumed not to come back (kids in school) but commuting and other work costs do. The number of kids, and so the child credit, is held constant.</li>
+        <li>Bonus, commission and stock income is spread evenly across the year and taxed like regular pay. Withholding on bonuses is often a flat 22%, but the final tax is the same. 401(k) contributions and match are figured on base salary only.</li>
+        <li>Catch-up contributions for ages 50 and up are left out. Employer match counts only up to what the employee contributes.</li>
+      </ul>
+    </main>
+  </div>
+</div>
+
+<script>
+"use strict";
+// Example household (invented). None of these are a real family's numbers.
+const EXAMPLE = { salA: 200000, bonA: 0, salB: 150000, bonB: 0, kids: 2, stateTax: 5.25,
+  k401A: 12.75, matchA: 4, k401B: 6, matchB: 4, hsa: 9000, ira: 15000, premNow: 500, premOne: 650,
+  spend: 12500, childcare: 3000, commute: 250, workOther: 200, newCosts: 100,
+  invest: 150000, cash: 20000, investPct: 100, age: 35, retireAge: 62,
+  returnYrs: 6, returnSal: 55000, ret: 9, inf: 3 };
+const IDS = Object.keys(EXAMPLE);
+
+// 2027 federal figures, married filing jointly (IRS Rev. Proc. 2026-35; SSA 2027 wage base).
+const STD = 33200;
+const BRACKETS = [[25600, .10], [104050, .12], [218250, .22], [416650, .24], [529100, .32], [793650, .35], [Infinity, .37]];
+const CTC = 2300, CTC_REFUND = 1800, CTC_PHASE = 400000;
+const K401_MAX = 25500, HSA_MAX = 9000, IRA_MAX = 7500; // 2027 limits: 401(k) per person, HSA family, IRA per person
+const SS_BASE = 192300, SS = .062, MED = .0145, MED_ADD = .009, MED_ADD_AT = 250000;
+
+function bracketTax(t) {
+  let tax = 0, lo = 0;
+  for (const [hi, r] of BRACKETS) { if (t > lo) tax += (Math.min(t, hi) - lo) * r; lo = hi; }
+  return tax;
+}
+
+// Annual household take-home for one set of paychecks.
+// people: [{gross, k401pct, matchPct}], premAnnual + hsa are pre-tax and ride the first person's check.
+function household(people, premAnnual, hsa, kids, stateRate) {
+  const gross = people.reduce((s, p) => s + p.gross, 0);
+  const base = p => p.salary ?? p.gross;
+  const k401 = people.reduce((s, p) => s + Math.min(base(p) * p.k401pct / 100, K401_MAX), 0);
+  const match = people.reduce((s, p) => s + base(p) * Math.min(p.matchPct, p.k401pct) / 100, 0);
+  const premPaid = Math.min(premAnnual, gross);
+  const hsaPaid = Math.min(hsa, Math.max(0, gross - premPaid));
+  const premExcess = premAnnual - premPaid; // premiums the paychecks can't cover get paid from cash
+  const cafeteria = premPaid + hsaPaid;
+  const agi = Math.max(0, gross - k401 - cafeteria);
+  const taxable = Math.max(0, agi - STD);
+  const preCredit = bracketTax(taxable);
+  let credit = kids * CTC;
+  if (agi > CTC_PHASE) credit = Math.max(0, credit - Math.ceil((agi - CTC_PHASE) / 1000) * 50);
+  const earned = Math.max(0, gross - cafeteria);
+  const refundable = Math.min(kids * CTC_REFUND, Math.max(0, 0.15 * (earned - 2500)), credit);
+  const fed = Math.max(-refundable, preCredit - credit);  // negative = refundable credit paid out
+  let fica = 0, medWages = 0;
+  people.forEach((p, i) => {
+    const w = Math.max(0, p.gross - (i === 0 ? cafeteria : 0));
+    fica += Math.min(w, SS_BASE) * SS + w * MED; medWages += w;
+  });
+  fica += Math.max(0, medWages - MED_ADD_AT) * MED_ADD;
+  const state = agi * stateRate / 100;
+  const takeHome = gross - k401 - cafeteria - fed - fica - state;
+  return { gross, k401, match, cafeteria, hsaPaid, premExcess, fed, fica, state, takeHome };
+}
+
+function read() {
+  const v = {};
+  for (const id of IDS) { const n = parseFloat(document.getElementById(id).value); v[id] = isFinite(n) ? Math.max(0, n) : 0; }
+  return v;
+}
+
+function compute(v) {
+  const A = { gross: v.salA + v.bonA, salary: v.salA, k401pct: v.k401A, matchPct: v.matchA };
+  const B = { gross: v.salB + v.bonB, salary: v.salB, k401pct: v.k401B, matchPct: v.matchB };
+  v.hsa = Math.min(v.hsa, HSA_MAX);
+  v.ira = Math.min(v.ira, 2 * IRA_MAX);
+  const now = household([A, B], v.premNow * 12, v.hsa, v.kids, v.stateTax);
+  const one = household([A], v.premOne * 12, v.hsa, v.kids, v.stateTax);
+  const back = household([A, { gross: v.returnSal, k401pct: v.k401B, matchPct: v.matchB }], v.premNow * 12, v.hsa, v.kids, v.stateTax);
+  const oneNoBonus = household([{ gross: v.salA, salary: v.salA, k401pct: v.k401A, matchPct: v.matchA }], v.premOne * 12, v.hsa, v.kids, v.stateTax);
+  const workEnds = v.childcare + v.commute + v.workOther;
+  const spendNow = v.spend + now.premExcess / 12;
+  const spendOne = Math.max(0, v.spend - workEnds + v.newCosts) + one.premExcess / 12;
+  const spendBack = Math.max(0, v.spend - workEnds + v.newCosts) + v.commute + v.workOther + back.premExcess / 12;
+  const m = x => x / 12;
+  const left = { now: m(now.takeHome) - spendNow, one: m(one.takeHome) - spendOne, back: m(back.takeHome) - spendBack };
+  // Roth IRAs are paid from what's left over, as far as it reaches.
+  const iraMo = l => Math.min(m(v.ira), Math.max(0, l));
+  const ira = { now: iraMo(left.now), one: iraMo(left.one), back: iraMo(left.back) };
+  const saveMo = (h, l, i) => m(h.k401 + h.match + h.hsaPaid) + i + Math.max(0, l - i) * v.investPct / 100;
+  const saves = { now: saveMo(now, left.now, ira.now), one: saveMo(one, left.one, ira.one), back: saveMo(back, left.back, ira.back) };
+
+  // Monthly projection in today's dollars.
+  const rm = Math.pow((1 + v.ret / 100) / (1 + v.inf / 100), 1 / 12) - 1;
+  const badAges = v.retireAge <= v.age;
+  const years = Math.max(1, Math.round(v.retireAge - v.age));
+  const retMonth = v.returnYrs > 0 ? Math.round(v.returnYrs * 12) : Infinity;
+  const series = { now: [v.invest], one: [v.invest], back: [v.invest] };
+  let bNow = v.invest, bOne = v.invest, bBack = v.invest;
+  for (let mo = 1; mo <= years * 12; mo++) {
+    bNow = bNow * (1 + rm) + saves.now;
+    bOne = bOne * (1 + rm) + saves.one;
+    bBack = bBack * (1 + rm) + (mo > retMonth ? saves.back : saves.one);
+    if (mo % 12 === 0) { series.now.push(bNow); series.one.push(bOne); series.back.push(bBack); }
+  }
+  // How much longer the one-income path needs to work to match the both-working nest egg.
+  const target = series.now[years];
+  let delayYears = null;
+  { let b = series.one[years], mo = 0; const cap = Math.max(0, (90 - v.age - years) * 12);
+    while (b < target && mo < cap) { b = b * (1 + rm) + saves.one; mo++; }
+    if (b >= target) delayYears = mo / 12; }
+  return { v, now, one, back, oneNoBonus, spendNow, spendOne, spendBack, workEnds, left, ira, saves, series, years, badAges, delayYears,
+    hasReturn: v.returnYrs > 0 && v.returnYrs < years };
+}
+
+const fmt = n => (n < 0 ? "−$" : "$") + Math.round(Math.abs(n)).toLocaleString("en-US");
+const fmtK = n => { const a = Math.abs(n); const s = a >= 1e6 ? (a / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M" : a >= 1e3 ? Math.round(a / 1e3) + "K" : Math.round(a); return (n < 0 ? "−$" : "$") + s; };
+const signed = n => (n >= 0 ? "+" : "") + fmt(n);
+const $ = id => document.getElementById(id);
+
+function render() {
+  const r = compute(read());
+  const { v, now, one, left } = r;
+  const m = x => x / 12;
+
+  // Verdict
+  const vd = $("verdict");
+  if (r.badAges) {
+    vd.className = "verdict gap";
+    vd.innerHTML = `<b class="gap">⚠ Retirement age needs to be later than your age today.</b> The retirement section below won't mean much until that's fixed.`;
+  } else if (left.one >= 0) {
+    vd.className = "verdict ok";
+    vd.innerHTML = `<b class="ok">✓ One income covers your spending</b>, with about <b>${fmt(left.one)}</b> a month left over. Today you have ${fmt(left.now)} left over, so the change is ${signed(left.one - left.now)} a month.`;
+  } else {
+    const months = left.one < 0 ? v.cash / -left.one : Infinity;
+    vd.className = "verdict gap";
+    vd.innerHTML = `<b class="gap">⚠ One income falls about ${fmt(-left.one)} a month short.</b> Closing that means cutting spending by that much, or finding other income. Your cash savings would cover the gap for about <b>${months >= 1 ? Math.floor(months) : "less than 1"} month${Math.floor(months) === 1 ? "" : "s"}</b>.`;
+  }
+
+  renderInsights(r);
+  $("k401Aecho").textContent = `${v.k401A}% = ${fmt(m(Math.min(v.salA * v.k401A / 100, K401_MAX)) * 12)} a year`;
+  $("k401Becho").textContent = `${v.k401B}% = ${fmt(m(Math.min(v.salB * v.k401B / 100, K401_MAX)) * 12)} a year today`;
+  $("cTake").textContent = fmt(m(one.takeHome));
+  $("cTakeS").textContent = `vs ${fmt(m(now.takeHome))} today`;
+  $("cSpend").textContent = fmt(r.spendOne);
+  $("cSpendS").textContent = `vs ${fmt(r.spendNow)} today`;
+  $("cLeft").textContent = fmt(left.one);
+  $("cLeft").className = "v " + (left.one < 0 ? "neg" : "pos");
+  $("cLeftS").textContent = `vs ${fmt(left.now)} today`;
+
+  // Comparison table
+  const rows = [
+    ["Gross pay, incl. bonus and stock", m(now.gross), m(one.gross)],
+    ["401(k) contributions", -m(now.k401), -m(one.k401)],
+    ["Health premiums + HSA", -m(now.cafeteria), -m(one.cafeteria)],
+    ["Federal income tax (after child credit)", -m(now.fed), -m(one.fed)],
+    ["Social Security + Medicare", -m(now.fica), -m(one.fica)],
+    ["State + local tax", -m(now.state), -m(one.state)],
+    ["Take-home", m(now.takeHome), m(one.takeHome), "tot"],
+    ["Spending", -r.spendNow, -r.spendOne],
+    ["Left over", left.now, left.one, "tot"],
+    ["Roth IRAs, paid from what's left over", -r.ira.now, -r.ira.one],
+    ["Left over after IRAs", left.now - r.ira.now, left.one - r.ira.one],
+    ["Going to retirement savings (all accounts)", r.saves.now, r.saves.one]
+  ];
+  $("cmp").innerHTML = `<thead><tr><th></th><th>Today</th><th>One income</th><th>Change<br><small style="font-weight:400">+ = more in your pocket</small></th></tr></thead><tbody>` +
+    rows.map(([k, a, b, cls]) => `<tr class="${cls || ""}"><td>${k}</td><td>${fmt(a)}</td><td class="${cls && b < 0 ? "neg" : ""}">${fmt(b)}</td><td>${signed(b - a)}</td></tr>`).join("") + `</tbody>`;
+
+  renderChart(r);
+}
+
+function renderInsights(r) {
+  const { v, now, one, left } = r;
+  const m = x => x / 12, out = [];
+  const taxNow = now.fed + now.fica + now.state, taxOne = one.fed + one.fica + one.state;
+  const workSaved = r.workEnds - v.newCosts;
+  const k401Lost = (now.k401 - one.k401) + (now.match - one.match);
+  const realCash = (now.takeHome - one.takeHome) - workSaved * 12;
+  if (v.salB > 0) {
+    out.push(`<b>The real value of the second paycheck.</b> Of the ${fmt(v.salB)} salary, only about <b>${fmt(realCash)} a year</b> actually reaches your bank account once taxes, health costs and the work costs that come with the job are taken out. Another ${fmt(k401Lost)} a year goes into 401(k)s that would stop.`);
+    out.push(`<b>What softens the drop.</b> Taxes fall by about ${fmt(m(taxNow - taxOne))} a month, and ${fmt(workSaved)} a month of childcare and work costs go away, after the new costs at home. ${now.match - one.match > 0 ? `You'd give up ${fmt(now.match - one.match)} a year of free employer match.` : ""}`);
+  }
+  if (v.bonA > 0) {
+    const leftNoBonus = m(r.oneNoBonus.takeHome) - r.spendOne;
+    out.push(`<b>Counting on the bonus.</b> About ${fmt(m(one.takeHome - r.oneNoBonus.takeHome))} a month of one-income take-home comes from bonus, commission or stock. ${leftNoBonus >= 0 ? `In a year it doesn't pay out, you'd still have ${fmt(leftNoBonus)} a month left over.` : `In a year it doesn't pay out, you'd fall ${fmt(-leftNoBonus)} a month short, so many families budget on base salary and save the bonus.`}`);
+  }
+  if (left.one >= 0) {
+    out.push(`<b>Room in the budget.</b> On one income you could spend up to <b>${fmt(m(one.takeHome))} a month</b> before running short. That's ${fmt(left.one)} more than the one-income budget above.`);
+  } else {
+    out.push(`<b>What it takes.</b> One-income spending would need to come down by <b>${fmt(-left.one)} a month</b>, to about ${fmt(r.spendOne + left.one)}, or that much new income would need to come in.`);
+  }
+  if (v.ira > 0 && r.ira.one * 12 < v.ira - 1) {
+    out.push(`<b>Roth IRAs.</b> On one income about ${fmt(r.ira.one * 12)} of your planned ${fmt(v.ira)} a year fits in the budget. A stay-home spouse can still fund a spousal IRA, as long as there's room for it.`);
+  }
+  if (!r.badAges) {
+    const endNow = r.series.now[r.years], endOne = r.series.one[r.years], ageR = Math.round(v.age + r.years);
+    let t = `<b>Retirement.</b> Both working, you'd have about ${fmtK(endNow)} at ${ageR}, roughly ${fmt(endNow * 0.04)} a year to live on using the common 4% rule. On one income it's ${fmtK(endOne)}, or about ${fmt(endOne * 0.04)} a year.`;
+    if (r.delayYears !== null && r.delayYears > 0.05) t += ` To retire with the same nest egg on one income, you'd work until about <b>${Math.round(v.age + r.years + r.delayYears)}</b>.`;
+    else if (r.delayYears === null) t += ` One income doesn't reach the same nest egg before age 90.`;
+    if (left.one < 0) t += ` This assumes you close the monthly gap, because the projection doesn't take it out of your savings.`;
+    out.push(t);
+    if (r.hasReturn && endNow > endOne) {
+      const pct = Math.max(0, Math.min(100, (r.series.back[r.years] - endOne) / (endNow - endOne) * 100));
+      out.push(`<b>Going back to work.</b> Returning after ${v.returnYrs} year${v.returnYrs === 1 ? "" : "s"} at ${fmt(v.returnSal)} wins back about <b>${Math.round(pct)}%</b> of the retirement gap.`);
+    }
+  }
+  const months = r.spendOne > 0 ? v.cash / r.spendOne : Infinity;
+  out.push(`<b>Cash cushion.</b> Your cash covers about <b>${isFinite(months) ? months.toFixed(1) : "many"} months</b> of one-income spending. ${months < 6 ? "On a single paycheck, many planners suggest 6 months or more." : "That's a solid cushion for a single paycheck."} Life and disability insurance on the working partner matter more on one income too.`);
+  $("insights").innerHTML = out.map(t => `<li>${t}</li>`).join("");
+}
+
+function renderChart(r) {
+  const { v, series, years } = r;
+  const css = getComputedStyle(document.documentElement);
+  const col = k => css.getPropertyValue(k).trim();
+  const S = [
+    { key: "now", name: "Both keep working", c: "--s1" },
+    { key: "one", name: "One income", c: "--s2" },
+  ];
+  if (r.hasReturn) S.push({ key: "back", name: `One income, back to work in ${v.returnYrs} yr${v.returnYrs === 1 ? "" : "s"}`, c: "--s3" });
+
+  $("legend").innerHTML = S.map(s => `<span style="--c:var(${s.c})">${s.name}</span>`).join("");
+
+  const svg = $("chart");
+  const W = svg.clientWidth || 700, H = 320, P = { l: 64, r: 16, t: 12, b: 34 };
+  const max = Math.max(...S.flatMap(s => series[s.key])) || 1;
+  const nice = (() => { const e = Math.pow(10, Math.floor(Math.log10(max))); const f = max / e; return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; })();
+  const x = i => P.l + (W - P.l - P.r) * i / years;
+  const y = val => H - P.b - (H - P.t - P.b) * val / nice;
+  let g = "";
+  for (let k = 0; k <= 4; k++) {
+    const val = nice * k / 4, yy = y(val);
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="${col(k ? "--grid" : "--axis")}" stroke-width="1"/>`;
+    g += `<text x="${P.l - 8}" y="${yy + 4}" text-anchor="end">${fmtK(val)}</text>`;
+  }
+  const step = years > 30 ? 10 : years > 12 ? 5 : years > 6 ? 2 : 1;
+  for (let i = 0; i <= years; i += step) g += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle">${Math.round(v.age + i)}</text>`;
+  g += `<text x="${W - P.r}" y="${H - 10}" text-anchor="end" opacity="0">age</text>`;
+  for (const s of S) {
+    const d = series[s.key].map((val, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(val).toFixed(1)}`).join("");
+    g += `<path d="${d}" fill="none" stroke="${col(s.c)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  g += `<line id="xh" y1="${P.t}" y2="${H - P.b}" stroke="${col("--axis")}" stroke-width="1" visibility="hidden"/>`;
+  g += S.map(s => `<circle class="dot" data-k="${s.key}" r="4.5" fill="${col(s.c)}" stroke="${col("--surface")}" stroke-width="2" visibility="hidden"/>`).join("");
+  g += `<rect id="hit" x="${P.l}" y="${P.t}" width="${W - P.l - P.r}" height="${H - P.t - P.b}" fill="transparent"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+
+  const tip = $("tip"), hit = svg.querySelector("#hit"), xh = svg.querySelector("#xh");
+  const show = evt => {
+    const rect = svg.getBoundingClientRect();
+    const px = (evt.clientX - rect.left) * (W / rect.width);
+    const i = Math.max(0, Math.min(years, Math.round((px - P.l) / (W - P.l - P.r) * years)));
+    xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible");
+    svg.querySelectorAll(".dot").forEach(c => { c.setAttribute("cx", x(i)); c.setAttribute("cy", y(series[c.dataset.k][i])); c.setAttribute("visibility", "visible"); });
+    tip.innerHTML = `<b>Age ${Math.round(v.age + i)}</b><br>` + S.map(s => `<span class="sw" style="background:var(${s.c})"></span>${s.name}: <b>${fmt(series[s.key][i])}</b>`).join("<br>");
+    tip.style.display = "block";
+    const tx = x(i) * rect.width / W;
+    tip.style.left = Math.min(tx + 12, rect.width - tip.offsetWidth - 4) + "px";
+    tip.style.top = "8px";
+  };
+  const hide = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); svg.querySelectorAll(".dot").forEach(c => c.setAttribute("visibility", "hidden")); };
+  hit.addEventListener("mousemove", show); hit.addEventListener("mouseleave", hide);
+  hit.addEventListener("touchstart", e => show(e.touches[0]), { passive: true });
+  hit.addEventListener("touchmove", e => show(e.touches[0]), { passive: true });
+
+  // Cards at retirement
+  const endOf = k => series[k][years];
+  $("retireCards").innerHTML = S.map(s => `<div class="card"><div class="k"><span class="sw" style="display:inline-block;width:12px;height:3px;border-radius:2px;background:var(${s.c});vertical-align:middle;margin-right:6px"></span>${s.name}</div><div class="v">${fmtK(endOf(s.key))}</div><div class="s">at age ${Math.round(v.age + years)}${s.key !== "now" ? `, ${fmtK(endOf(s.key) - endOf("now"))} vs both working` : ""}${s.key === "one" && r.delayYears > 0.05 ? `. Same nest egg at about ${Math.round(v.age + years + r.delayYears)}` : ""}${s.key !== "now" && r.left.one < 0 ? `. Assumes you close the ${fmt(-r.left.one)}/mo gap` : ""}</div></div>`).join("");
+
+  // Table view
+  const ages = []; for (let i = 0; i <= years; i += Math.max(1, Math.floor(step / 2)) ) ages.push(i); if (ages[ages.length - 1] !== years) ages.push(years);
+  $("projTable").innerHTML = `<thead><tr><th>Age</th>${S.map(s => `<th>${s.name}</th>`).join("")}</tr></thead><tbody>` +
+    ages.map(i => `<tr><td>${Math.round(v.age + i)}</td>${S.map(s => `<td>${fmt(series[s.key][i])}</td>`).join("")}</tr>`).join("") + `</tbody>`;
+}
+
+function load(vals) { for (const id of IDS) $(id).value = vals[id]; render(); }
+$("f").addEventListener("input", render);
+$("reset").addEventListener("click", () => load(EXAMPLE));
+window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(render, 120); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+load(EXAMPLE);
+</script>
+</body>
+</html>
