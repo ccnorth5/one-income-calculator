@@ -41,7 +41,9 @@
   .cards .card { border-top: 3px solid var(--accent); }
   #retireCards .card { border-top-color: var(--border); }
   table.cmp tr.tot td { background: var(--tint); }
-  button#emailBtn { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .send { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 16px; }
+  .send small { color: var(--ink-2); flex-basis: 100%; }
+  button#pdfBtn { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button#reset { background: var(--tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
   h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
   h2 { font-size: 19px; margin: 0 0 12px; }
@@ -131,6 +133,9 @@
       <label><span>Health premiums today<small>per month, from paychecks</small></span><input type="number" id="premNow" step="10" min="0"></label>
       <label><span>Health premiums on one income<small>per month, family on one plan</small></span><input type="number" id="premOne" step="10" min="0"></label>
 
+      <h3>Other income</h3>
+      <label><span>Other income, after tax<small>per month: side work, rental, bank bonuses</small></span><input type="number" id="other" step="50" min="0"></label>
+
       <h3>Monthly spending</h3>
       <label><span>Spending today<small>per month, not counting savings</small></span><input type="number" id="spend" step="100" min="0"></label>
       <label><span>Childcare that would end<small>daycare, nanny, after-school</small></span><input type="number" id="childcare" step="50" min="0"></label>
@@ -155,8 +160,14 @@
 
     <main>
       <div id="verdict" class="verdict" role="status" aria-live="polite"></div>
-      <div style="margin:-4px 0 16px"><button type="button" id="emailBtn">✉ Email me my results</button>
-        <small style="color:var(--ink-2);margin-left:8px">Opens your own email app</small></div>
+      <div class="send">
+        <button type="button" id="pdfBtn">⬇ PDF report</button>
+        <button type="button" id="shareBtn" hidden>Share</button>
+        <button type="button" id="gmailBtn">Gmail</button>
+        <button type="button" id="outlookBtn">Outlook</button>
+        <button type="button" id="copyBtn">Copy summary</button>
+        <small id="sendHint">Gmail and Outlook open a draft. Attach the PDF that downloads.</small>
+      </div>
 
       <p style="margin:0 0 8px;font-size:13px;color:var(--ink-2)">On one income, per month</p>
       <div class="cards">
@@ -193,6 +204,7 @@
         <li>The goal line is yours to set. 25× a year of spending matches the common 4% rule. Retiring early, some planners use 28× or more.</li>
         <li>If one income doesn't cover spending, the projection does <b>not</b> pull the shortfall out of your investments. The shortfall is shown as a monthly gap to close instead.</li>
         <li>On a return to work, childcare is assumed not to come back (kids in school) but commuting and other work costs do. The number of kids, and so the child credit, is held constant.</li>
+        <li>Other income is counted after tax, the same in every scenario, and stays level with inflation.</li>
         <li>Bonus, commission and stock income is spread evenly across the year and taxed like regular pay. Withholding on bonuses is often a flat 22%, but the final tax is the same. 401(k) contributions and match are figured on base salary only.</li>
         <li>Catch-up contributions for ages 50 and up are left out. Employer match counts only up to what the employee contributes.</li>
       </ul></details>
@@ -206,7 +218,7 @@
 const EXAMPLE = { salA: 250000, bonA: 50000, salB: 200000, bonB: 20000, kids: 3, stateTax: 5.25,
   k401A: 15, matchA: 4, k401B: 15, matchB: 5, hsa: 9000, ira: 15000, premNow: 200, premOne: 1200,
   spend: 15000, childcare: 5000, commute: 250, workOther: 200, newCosts: 2000,
-  invest: 500000, cash: 30000, investPct: 50, age: 37, retireAge: 62, goal: 5000000,
+  invest: 500000, cash: 30000, investPct: 50, age: 37, retireAge: 62, goal: 5000000, other: 0,
   returnYrs: 7, returnSal: 100000, ret: 9, inf: 3 };
 const IDS = Object.keys(EXAMPLE);
 
@@ -273,7 +285,7 @@ function compute(v) {
   const spendOne = Math.max(0, v.spend - workEnds + v.newCosts) + one.premExcess / 12;
   const spendBack = Math.max(0, v.spend - workEnds + v.newCosts) + v.commute + v.workOther + back.premExcess / 12;
   const m = x => x / 12;
-  const left = { now: m(now.takeHome) - spendNow, one: m(one.takeHome) - spendOne, back: m(back.takeHome) - spendBack };
+  const left = { now: m(now.takeHome) + v.other - spendNow, one: m(one.takeHome) + v.other - spendOne, back: m(back.takeHome) + v.other - spendBack };
   // Roth IRAs are paid from what's left over, as far as it reaches.
   const iraMo = l => Math.min(m(v.ira), Math.max(0, l));
   const ira = { now: iraMo(left.now), one: iraMo(left.one), back: iraMo(left.back) };
@@ -322,18 +334,18 @@ function render() {
     vd.innerHTML = `<b class="gap">⚠ Retirement age needs to be later than your age today.</b> The retirement section below won't mean much until that's fixed.`;
   } else if (left.one >= 0) {
     vd.className = "verdict ok";
-    vd.innerHTML = `<b class="ok">✓ One income covers your spending,</b> with about <b>${fmt(left.one)}</b> a month left over.`;
+    vd.innerHTML = `<b class="ok">✓ One income${v.other > 0 ? " plus your other income" : ""} covers your spending,</b> with about <b>${fmt(left.one)}</b> a month left over.`;
   } else {
     const months = left.one < 0 ? v.cash / -left.one : Infinity;
     vd.className = "verdict gap";
-    vd.innerHTML = `<b class="gap">⚠ One income falls about ${fmt(-left.one)} a month short.</b> Your cash would cover that for about ${months >= 1 ? Math.floor(months) : "less than 1"} month${Math.floor(months) === 1 ? "" : "s"}.`;
+    vd.innerHTML = `<b class="gap">⚠ One income${v.other > 0 ? " plus your other income" : ""} falls about ${fmt(-left.one)} a month short.</b> Your cash would cover that for about ${months >= 1 ? Math.floor(months) : "less than 1"} month${Math.floor(months) === 1 ? "" : "s"}.`;
   }
 
   renderInsights(r);
   $("k401Aecho").textContent = `${v.k401A}% = ${fmt(Math.min(v.salA * v.k401A / 100, K401_MAX))} a year`;
   $("k401Becho").textContent = `${v.k401B}% = ${fmt(Math.min(v.salB * v.k401B / 100, K401_MAX))} a year today`;
   $("cTake").textContent = fmt(m(one.takeHome));
-  $("cTakeS").textContent = `vs ${fmt(m(now.takeHome))} today`;
+  $("cTakeS").textContent = `vs ${fmt(m(now.takeHome))} today${v.other > 0 ? `, plus ${fmt(v.other)} other income` : ""}`;
   $("cSpend").textContent = fmt(r.spendOne);
   $("cSpendS").textContent = `vs ${fmt(r.spendNow)} today`;
   $("cLeft").textContent = fmt(left.one);
@@ -349,6 +361,7 @@ function render() {
     ["Social Security + Medicare", -m(now.fica), -m(one.fica)],
     ["State + local tax", -m(now.state), -m(one.state)],
     ["Take-home", m(now.takeHome), m(one.takeHome), "tot"],
+    ...(v.other > 0 ? [["Other income, after tax", v.other, v.other]] : []),
     ["Spending", -r.spendNow, -r.spendOne],
     ["Left over", left.now, left.one, "tot"],
     ["Roth IRAs, paid from what's left over", -r.ira.now, -r.ira.one],
@@ -371,8 +384,14 @@ function renderInsights(r) {
   out.push(left.one >= 0
     ? `<b>One income has ${fmt(left.one)} a month of room</b> before you'd run short.`
     : `<b>Spending would need to drop ${fmt(-left.one)} a month</b> for one income to work.`);
+  if (v.other > 0) {
+    const without = left.one - v.other;
+    out.push(without >= 0
+      ? `<b>Other income adds ${fmt(v.other)} a month.</b> One income would still work without it.`
+      : `<b>Other income closes the gap.</b> Without the ${fmt(v.other)} a month you'd be ${fmt(-without)} short.`);
+  }
   if (v.bonA > 0) {
-    const leftNoBonus = m(r.oneNoBonus.takeHome) - r.spendOne;
+    const leftNoBonus = m(r.oneNoBonus.takeHome) + v.other - r.spendOne;
     out.push(leftNoBonus >= 0
       ? `<b>Still works without the bonus,</b> with ${fmt(leftNoBonus)} a month left.`
       : `<b>It depends on the bonus.</b> Without it you'd be ${fmt(-leftNoBonus)} a month short.`);
@@ -461,33 +480,188 @@ function renderChart(r) {
     ages.map(i => `<tr><td>${Math.round(v.age + i)}</td>${S.map(s => `<td>${fmt(series[s.key][i])}</td>`).join("")}</tr>`).join("") + `</tbody>`;
 }
 
-function buildMailto() {
-  const r = compute(read());
-  const { v, now, one, left, series, years } = r;
-  const m = x => x / 12;
-  const L = [];
-  L.push("Can we go to one income? - my results", "");
-  L.push($("verdict").innerText.trim(), "");
-  L.push("Per month, today vs one income:");
-  L.push(`- Take-home: ${fmt(m(now.takeHome))} vs ${fmt(m(one.takeHome))}`);
-  L.push(`- Spending: ${fmt(r.spendNow)} vs ${fmt(r.spendOne)}`);
-  L.push(`- Left over: ${fmt(left.now)} vs ${fmt(left.one)}`);
-  L.push(`- Going to retirement savings: ${fmt(r.saves.now)} vs ${fmt(r.saves.one)}`, "");
-  if (!r.badAges) {
-    L.push(`Retirement savings at age ${Math.round(v.age + years)}, in today's dollars:`);
-    L.push(`- Both keep working: ${fmtK(series.now[years])}`);
-    L.push(`- One income: ${fmtK(series.one[years])}`);
-    if (r.hasReturn) L.push(`- One income, back to work in ${v.returnYrs} years: ${fmtK(series.back[years])}`);
-    L.push("");
+// ---------- Results as a PDF (built in the browser, no libraries) ----------
+const HW = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const pdfClean = t => String(t).replace(/[\u2212\u2013\u2014]/g, "-").replace(/\u00d7/g, "x").replace(/\u00b7/g, "-").replace(/[\u2018\u2019]/g, "'").replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim();
+const pdfW = (t, size, bold) => [...t].reduce((a, c) => a + (HW[c.charCodeAt(0) - 32] || 556), 0) / 1000 * size * (bold ? 1.07 : 1);
+function pdfWrap(t, size, maxW) {
+  const lines = []; let cur = "";
+  for (const w of pdfClean(t).split(" ")) {
+    const next = cur ? cur + " " + w : w;
+    if (pdfW(next, size) > maxW && cur) { lines.push(cur); cur = w; } else cur = next;
   }
-  L.push("What this means:");
-  document.querySelectorAll("#insights li").forEach(li => L.push("- " + li.innerText.trim()));
-  L.push("", `Based on: salaries ${fmt(v.salA)} and ${fmt(v.salB)}, ${v.kids} kid${v.kids === 1 ? "" : "s"}, spending ${fmt(v.spend)}/mo, childcare ${fmt(v.childcare)}/mo, ${v.ret}% return, ${v.inf}% inflation.`);
-  L.push("Estimates only, not tax or financial advice.", "", location.origin + location.pathname);
-  const subject = "My one-income results";
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(L.join("\n"))}`;
+  if (cur) lines.push(cur);
+  return lines;
 }
-$("emailBtn").addEventListener("click", () => { window.location.href = buildMailto(); });
+function buildPdf(r, verdict, insights, dateText, url) {
+  const { v, now, one, left, series, years } = r;
+  const W = 612, H = 792, M = 44, CW = W - 2 * M, o = [], mo = x => x / 12;
+  const INK = "#191919", GRAY = "#666666", BLUE = "#1b64be", GOOD = "#006c10", BAD = "#c62828";
+  const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
+  const rect = (x, y, w, h, c) => o.push(`${rgb(c)} rg ${x.toFixed(1)} ${(H - y - h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`);
+  const text = (t, x, y, size, opt = {}) => {
+    t = pdfClean(t); const w = pdfW(t, size, opt.bold);
+    const tx = opt.align === "right" ? x - w : opt.align === "center" ? x - w / 2 : x;
+    o.push(`BT /${opt.bold ? "F2" : "F1"} ${size} Tf ${rgb(opt.color || INK)} rg ${tx.toFixed(1)} ${(H - y).toFixed(1)} Td (${t.replace(/([\\()])/g, "\\$1")}) Tj ET`);
+  };
+  const path = (pts, c, w, dash) => o.push(`${rgb(c)} RG ${w} w [${dash || ""}] 0 d ` + pts.map((p, i) => `${p[0].toFixed(1)} ${(H - p[1]).toFixed(1)} ${i ? "l" : "m"}`).join(" ") + " S");
+
+  // Header
+  rect(0, 0, W, 72, BLUE);
+  text("Can we go to one income?", M, 34, 20, { bold: true, color: "#ffffff" });
+  text(`Your results - ${dateText}`, M, 54, 10.5, { color: "#ffffff" });
+  let y = 90;
+
+  // Verdict
+  const ok = left.one >= 0 && !r.badAges;
+  const vl = pdfWrap(verdict, 11, (CW - 24) / 1.12);
+  rect(M, y, CW, vl.length * 15 + 14, ok ? "#eaf6ec" : "#fdecec");
+  vl.forEach((l, i) => text(l, M + 12, y + 19 + i * 15, 11, { bold: i === 0, color: ok ? GOOD : BAD }));
+  y += vl.length * 15 + 14 + 12;
+
+  // Three numbers
+  const bw = (CW - 20) / 3;
+  [["Take-home per month", fmt(mo(one.takeHome)), `vs ${fmt(mo(now.takeHome))} today`, INK],
+   ["Spending per month", fmt(r.spendOne), `vs ${fmt(r.spendNow)} today`, INK],
+   ["Left over per month", fmt(left.one), `vs ${fmt(left.now)} today`, left.one < 0 ? BAD : GOOD]].forEach((c, i) => {
+    const x = M + i * (bw + 10);
+    rect(x, y, bw, 58, "#f2f6fb"); rect(x, y, bw, 2.5, BLUE);
+    text(c[0], x + 10, y + 17, 9, { color: GRAY });
+    text(c[1], x + 10, y + 38, 18, { bold: true, color: c[3] });
+    text(c[2], x + 10, y + 51, 8.5, { color: GRAY });
+  });
+  text("On one income", W - M, y - 3, 8, { color: GRAY, align: "right" });
+  y += 58 + 22;
+
+  // Insights
+  text("What this means", M, y, 12.5, { bold: true }); y += 16;
+  for (const ins of insights) {
+    const ls = pdfWrap(ins, 10, CW - 14);
+    rect(M + 1, y - 6, 3.5, 3.5, "#00a888");
+    ls.forEach((l, i) => text(l, M + 12, y + i * 13, 10));
+    y += ls.length * 13 + 3;
+  }
+  y += 14;
+
+  // Per-month table
+  text("Per month", M, y, 12.5, { bold: true });
+  const c1 = W - M - 170, c2 = W - M - 85, c3 = W - M;
+  text("Today", c1, y, 9, { color: GRAY, align: "right" }); text("One income", c2, y, 9, { color: GRAY, align: "right" }); text("Change", c3, y, 9, { color: GRAY, align: "right" });
+  y += 8;
+  const sg = n => Math.round(n) === 0 ? "$0" : (n > 0 ? "+" : "") + fmt(n);
+  const rows = [["Take-home pay", mo(now.takeHome), mo(one.takeHome)]];
+  if (v.other > 0) rows.push(["Other income, after tax", v.other, v.other]);
+  rows.push(["Spending", -r.spendNow, -r.spendOne], ["Left over", left.now, left.one, true], ["Going to retirement savings", r.saves.now, r.saves.one]);
+  for (const [k, a, b, tot] of rows) {
+    if (tot) rect(M, y, CW, 16, "#eef5fd");
+    path([[M, y], [W - M, y]], "#e2e2e2", 0.5);
+    text(k, M + 4, y + 11.5, 10, { bold: !!tot });
+    text(fmt(a), c1, y + 11.5, 10, { align: "right", bold: !!tot });
+    text(fmt(b), c2, y + 11.5, 10, { align: "right", bold: !!tot, color: tot && b < 0 ? BAD : INK });
+    text(sg(b - a), c3, y + 11.5, 10, { align: "right", color: GRAY });
+    y += 16;
+  }
+  y += 24;
+
+  // Retirement chart
+  if (!r.badAges) {
+    text("Retirement savings, in today's dollars", M, y, 12.5, { bold: true }); y += 12;
+    const S = [["now", "Both keep working", "#257de0"], ["one", "One income", "#f47230"]];
+    if (r.hasReturn) S.push(["back", `One income, back to work in ${v.returnYrs} yr${v.returnYrs === 1 ? "" : "s"}`, "#00b894"]);
+    const ch = 118, x0 = M + 38, x1 = W - M, top = y, bot = y + ch;
+    const max = Math.max(v.goal || 0, ...S.flatMap(q => series[q[0]])) || 1;
+    const e = Math.pow(10, Math.floor(Math.log10(max))), nice = [1.2, 1.6, 2, 2.4, 3, 4, 6, 8, 10].find(c => c >= max / e) * e;
+    const X = i => x0 + (x1 - x0) * i / years, Y = val => bot - ch * val / nice;
+    for (let k = 0; k <= 4; k++) {
+      const val = nice * k / 4;
+      path([[x0, Y(val)], [x1, Y(val)]], k ? "#e7e7e7" : "#c2c2c2", 0.6);
+      text(fmtK(val), x0 - 6, Y(val) + 3, 8, { color: GRAY, align: "right" });
+    }
+    const step = years > 30 ? 10 : years > 12 ? 5 : years > 6 ? 2 : 1;
+    for (let i = 0; i <= years; i += step) text(String(Math.round(v.age + i)), X(i), bot + 11, 8, { color: GRAY, align: "center" });
+    if (v.goal > 0) {
+      path([[x0, Y(v.goal)], [x1, Y(v.goal)]], GRAY, 0.9, "4 3");
+      text(`Goal ${fmtK(v.goal)}`, x0 + 4, Y(v.goal) - 4, 8, { bold: true, color: GRAY });
+    }
+    for (const q of S) path(series[q[0]].map((val, i) => [X(i), Y(val)]), q[2], 1.6);
+    y = bot + 26;
+    const ageR = Math.round(v.age + years);
+    for (const q of S) {
+      path([[M, y - 3], [M + 16, y - 3]], q[2], 2);
+      const g = v.goal > 0 ? (r.goalAge[q[0]] ? `, reaches the goal at ${r.goalAge[q[0]]}` : ", does not reach the goal") : "";
+      text(`${q[1]}: ${fmtK(series[q[0]][years])} at age ${ageR}${g}`, M + 22, y, 10);
+      y += 14;
+    }
+    y += 10;
+  }
+
+  // Based on
+  const basis = `Based on: salaries ${fmt(v.salA)} and ${fmt(v.salB)}${v.bonA + v.bonB > 0 ? ` plus ${fmt(v.bonA + v.bonB)} in bonus, commission or stock` : ""}, ${v.kids} kid${v.kids === 1 ? "" : "s"}, spending ${fmt(v.spend)} a month, childcare ${fmt(v.childcare)} a month${v.other > 0 ? `, other income ${fmt(v.other)} a month` : ""}, ${fmtK(v.invest)} invested, ${v.ret}% return and ${v.inf}% inflation.`;
+  pdfWrap(basis, 8.5, CW).forEach((l, i) => text(l, M, y + i * 11, 8.5, { color: GRAY }));
+
+  // Footer
+  path([[M, H - 34], [W - M, H - 34]], "#e2e2e2", 0.5);
+  text("Estimates only, not tax or financial advice. 2027 federal rules, married filing jointly.", M, H - 22, 8, { color: GRAY });
+  text(url, W - M, H - 22, 8, { color: BLUE, align: "right" });
+
+  const stream = o.join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let pdf = "%PDF-1.4\n"; const off = [];
+  objs.forEach((b, i) => { off.push(pdf.length); pdf += `${i + 1} 0 obj\n${b}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("") +
+    `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return pdf;
+}
+
+const SITE = () => location.origin + location.pathname;
+function pdfFile() {
+  const r = compute(read());
+  const insights = [...document.querySelectorAll("#insights li")].map(li => li.innerText);
+  const dateText = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  return new File([buildPdf(r, $("verdict").innerText, insights, dateText, SITE())], "one-income-results.pdf", { type: "application/pdf" });
+}
+function downloadPdf() {
+  const f = pdfFile(), a = document.createElement("a");
+  a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function buildSummary() {
+  const r = compute(read()), { v, now, one, left, series, years } = r, m = x => x / 12;
+  const L = ["My one-income results", "", $("verdict").innerText.trim(), "",
+    `Take-home per month: ${fmt(m(one.takeHome))} on one income, ${fmt(m(now.takeHome))} today`,
+    `Spending per month: ${fmt(r.spendOne)} on one income, ${fmt(r.spendNow)} today`,
+    `Left over per month: ${fmt(left.one)} on one income, ${fmt(left.now)} today`];
+  if (!r.badAges) L.push(`Retirement savings at ${Math.round(v.age + years)}: ${fmtK(series.one[years])} on one income, ${fmtK(series.now[years])} with both working`);
+  L.push("", "Estimates only, not tax or financial advice.", SITE());
+  return L.join("\n");
+}
+const SUBJECT = "My one-income results";
+const withPdfNote = () => encodeURIComponent(buildSummary() + "\n\n(Full PDF report attached)");
+$("pdfBtn").addEventListener("click", downloadPdf);
+$("gmailBtn").addEventListener("click", () => { downloadPdf(); window.open(`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(SUBJECT)}&body=${withPdfNote()}`, "_blank", "noopener"); });
+$("outlookBtn").addEventListener("click", () => { downloadPdf(); window.open(`https://outlook.live.com/mail/0/deeplink/compose?subject=${encodeURIComponent(SUBJECT)}&body=${withPdfNote()}`, "_blank", "noopener"); });
+$("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(buildSummary()); $("copyBtn").textContent = "Copied ✓"; }
+  catch (e) { $("copyBtn").textContent = "Copy failed"; }
+  setTimeout(() => { $("copyBtn").textContent = "Copy summary"; }, 2000);
+});
+try {
+  const probe = new File(["x"], "x.pdf", { type: "application/pdf" });
+  if (navigator.canShare && navigator.canShare({ files: [probe] })) {
+    $("shareBtn").hidden = false;
+    $("shareBtn").addEventListener("click", async () => {
+      try { await navigator.share({ files: [pdfFile()], title: SUBJECT, text: buildSummary() }); } catch (e) { /* closed the share sheet */ }
+    });
+  }
+} catch (e) { /* sharing files not supported here */ }
 
 function load(vals) { for (const id of IDS) $(id).value = vals[id]; render(); }
 $("f").addEventListener("input", render);
